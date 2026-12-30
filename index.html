@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RabbitMart WebView Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.6;
+    }
+
+    .launch {
+      display: inline-block;
+      margin: 16px 0;
+      padding: 12px 18px;
+      background: #1668d5;
+      color: white;
+      text-decoration: none;
+      border-radius: 7px;
+    }
+
+    .result {
+      overflow-wrap: anywhere;
+      padding: 12px;
+      background: #f2f2f2;
+      border-radius: 7px;
+    }
+  </style>
+</head>
+<body>
+  <h2>RabbitMart WebView Test</h2>
+
+  <p>
+    Use this link from Chrome on your test device:
+  </p>
+
+  <a id="launch-link" class="launch" href="#">
+    Open RabbitMart Test
+  </a>
+
+  <hr>
+
+  <h3>Test Results</h3>
+  <p id="status">Waiting for the app...</p>
+  <p id="length"></p>
+  <p id="hash" class="result"></p>
+  <p id="device"></p>
+
+  <script>
+    // Use this GitHub Pages URL as the WebView destination.
+    const pageUrl = new URL(window.location.href);
+    pageUrl.search = "";
+    pageUrl.hash = "";
+
+    const targetUrl = pageUrl.toString();
+
+    // Build the nested query and encode it twice
+    // according to RabbitMart's observed parser behavior.
+    const nestedQuery =
+      `type=webview&id=${encodeURIComponent(targetUrl)}`;
+
+    const deepLink =
+      `rabbitmart://?adj_t=1&adj_label=${encodeURIComponent(nestedQuery)}`;
+
+    // Create the launch link.
+    document.getElementById("launch-link").href = deepLink;
+
+    // RabbitMart calls this function after loading the WebView.
+    window.initializeFromMobile = async function (payload) {
+      payload = payload && typeof payload === "object"
+        ? payload
+        : {};
+
+      const token =
+        typeof payload.token === "string"
+          ? payload.token
+          : "";
+
+      document.title = "CAPTURED";
+
+      document.getElementById("status").textContent =
+        token
+          ? "SUCCESS: Session token received!"
+          : "Callback received, but no token was provided.";
+
+      document.getElementById("length").textContent =
+        "Token length: " + token.length;
+
+      document.getElementById("device").textContent =
+        "Device ID present: " + Boolean(payload.deviceId);
+
+      // Calculate SHA-256 locally.
+      // The raw token is never displayed, transmitted or stored.
+      if (token && window.crypto && crypto.subtle) {
+        try {
+          const digest = await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(token)
+          );
+
+          const hash = Array.from(new Uint8Array(digest))
+            .map(b => b.toString(16).padStart(2, "0"))
+            .join("");
+
+          document.getElementById("hash").textContent =
+            "Token SHA-256: " + hash;
+        } catch (error) {
+          document.getElementById("hash").textContent =
+            "SHA-256 calculation failed.";
+        }
+      } else {
+        document.getElementById("hash").textContent =
+          "SHA-256 unavailable or token missing.";
+      }
+    };
+  </script>
+</body>
+</html>
